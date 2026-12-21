@@ -1,0 +1,20 @@
+[package]
+name = "inference-ops"
+description = "Weights, tensor operations and the T5 text encoder shared by the picture, video and sound models"
+version = "1.7.0"
+edition = "2024"
+rust-version = "1.90"
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+inference-gemm = { path = "../inference-gemm" }
+inference-engine = { workspace = true, features = ["native"] }
+anyhow.workspace = true
+serde_json = { workspace = true }
+rayon.workspace = true
+memmap2 = { workspace = true }
+
+[features]
+cuda = ["inference-engine/cuda", "inference-gemm/cuda"]
+rocm = ["inference-engine/rocm", "inference-gemm/rocm"]

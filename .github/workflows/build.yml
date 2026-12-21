@@ -1,0 +1,65 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: Cascade-Engine
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-latest, windows-11-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Cascade-Engine
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/extras
+          path: Libs
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/Mediaplumber
+          path: Mediaplumber
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Inference
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libasound2-dev xdg-utils patchelf rpm file
+      - name: Every package
+        if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+        run: cargo build --workspace
+      - name: Format
+        if: runner.os == 'Linux'
+        run: git ls-files -z '*.rs' | xargs -0 rustfmt --edition 2024 --check
+      - name: Lint
+        if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+        run: cargo clippy --workspace
+      - name: Fixed tests
+        run: |
+          if [ -f fixed-tests/run.sh ]; then bash fixed-tests/run.sh; else echo "::warning::fixed-tests/run.sh is not in this repository yet"; fi

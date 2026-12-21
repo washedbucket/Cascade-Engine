@@ -1,0 +1,44 @@
+name: Publish crates
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: Cascade-Engine
+
+jobs:
+  publish:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Cascade-Engine
+      - uses: oras-project/setup-oras@v1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Every crate
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          root="$PWD"
+          git ls-files '*Cargo.toml' | while read -r manifest; do
+            name="$(sed -n '/^\[package\]/,/^\[/s/^name *= *"\(.*\)"/\1/p' "$manifest" | head -1)"
+            [ -n "$name" ] || continue
+            version="$(sed -n '/^\[package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' "$manifest" | head -1)"
+            [ -n "$version" ] || version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)"
+            tar -czf "/tmp/$name-$version.crate" -C "$(dirname "$manifest")" --exclude=target --exclude=node_modules .
+            (cd /tmp && oras push "ghcr.io/washedbucket/cascade-engine/$name:$version" --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" "$name-$version.crate:application/gzip")
+          done

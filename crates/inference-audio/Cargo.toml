@@ -1,0 +1,19 @@
+[package]
+name = "inference-audio"
+description = "Sound models: Whisper, MusicGen, Orpheus with SNAC, Demucs"
+version = "1.7.0"
+edition = "2024"
+rust-version = "1.90"
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+inference-gemm = { path = "../inference-gemm" }
+inference-ops = { path = "../inference-ops" }
+inference-engine = { workspace = true, features = ["native"] }
+anyhow.workspace = true
+rayon.workspace = true
+
+[features]
+cuda = ["inference-engine/cuda", "inference-gemm/cuda", "inference-ops/cuda"]
+rocm = ["inference-engine/rocm", "inference-gemm/rocm", "inference-ops/rocm"]

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Answers the two questions cc-rs asks xcrun when no Xcode is installed (see check.sh).
+case "$*" in *version*) echo 14.0;; *) echo /usr;; esac

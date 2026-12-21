@@ -1,0 +1,12 @@
+[package]
+name = "cascade-reach"
+description = "Reach: reading past the context a rotary-position model was trained on, without retraining"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[lib]
+name = "cascade_reach"
+path = "src/lib.rs"

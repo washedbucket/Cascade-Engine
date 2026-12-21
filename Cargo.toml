@@ -1,0 +1,58 @@
+[workspace]
+resolver = "2"
+members = [
+    "cli",
+    "crates/inference-audio",
+    "crates/inference-diffusion",
+    "crates/inference-gemm",
+    "crates/inference-hardware",
+    "crates/inference-kernels",
+    "crates/inference-ops",
+    "engine",
+    "reach",
+    "train",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+repository = "https://github.com/washedbucket/Cascade-Engine"
+
+[workspace.dependencies]
+anyhow = { package = "anyfault", path = "../Libs/crates/anyfault", version = "0.1.0" }
+clap = { package = "argwise", path = "../Libs/crates/argwise", features = ["derive"] }
+futures-util = { package = "awsync-futures", path = "../Libs/crates/awsync-futures", default-features = false, features = ["std"] }
+serde = { package = "marshl", path = "../Libs/crates/marshl", features = ["derive"] }
+serde_json = { package = "marshl-json", path = "../Libs/crates/marshl-json" }
+tokio = { package = "awsync", path = "../Libs/crates/awsync" }
+wgpu = { package = "gpucompute", path = "../Libs/crates/gpucompute" }
+memmap2 = { package = "mapview", path = "../Libs/crates/mapview", version = "0.1.0" }
+rayon = { package = "crewpar", path = "../Libs/crates/crewpar", version = "0.1.0" }
+sysinfo = { package = "sysprobe", path = "../Libs/crates/sysprobe" }
+libloading = { package = "dylink", path = "../Libs/crates/dylink", version = "0.1.0" }
+image = { package = "rasterkit", path = "../Libs/crates/rasterkit", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico"] }
+libc = { package = "cbind", path = "../Libs/crates/cbind" }
+windows-sys = { package = "winraw", path = "../Libs/crates/winraw", features = ["Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_IO", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Storage_Xps", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Power"] }
+extras = { path = "../Libs/crates/extras", version = "0.1.0" }
+cascade-reach = { path = "reach", version = "0.1.0" }
+inference-engine = { path = "engine", version = "0.1.0", default-features = false }
+rust-media-framework = { path = "../Mediaplumber/media-framework", version = "0.1.0" }
+
+[profile.release]
+# No debug info, debug assertions or overflow checks: the release defaults.
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.release-fast]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

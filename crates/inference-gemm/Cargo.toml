@@ -1,0 +1,17 @@
+[package]
+name = "inference-gemm"
+description = "Matrix multiplication and the device it runs on, for training and the media models"
+version = "1.7.0"
+edition = "2024"
+rust-version = "1.90"
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+inference-engine = { workspace = true, features = ["native"] }
+anyhow.workspace = true
+rayon.workspace = true
+
+[features]
+cuda = ["inference-engine/cuda"]
+rocm = ["inference-engine/rocm"]

@@ -1,0 +1,197 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: Cascade-Engine
+
+jobs:
+  inference:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Cascade-Engine
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/extras
+          path: Libs
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/Mediaplumber
+          path: Mediaplumber
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Inference
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libasound2-dev xdg-utils patchelf rpm file
+      - name: Packaging tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.41.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          sudo curl -fsSL -o /usr/local/bin/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$(uname -m).AppImage"
+          sudo chmod +x /usr/local/bin/appimagetool
+      - name: Packaging tools (Windows)
+        if: runner.os == 'Windows'
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }} -p inference-cli --features inference-engine/gpu --bin inference 
+      - name: Package
+        run: bash .github/release/package.sh inference "${GITHUB_REF_NAME#v}" D8A7FF2C-83F7-5449-9CF6-0F9ECE273498 target/${{ matrix.target }}/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release--inference-${{ matrix.target }}
+          path: Cascade-Engine/out/*
+  ports:
+    continue-on-error: true
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [armv7-unknown-linux-gnueabihf, riscv64gc-unknown-linux-gnu, i686-unknown-linux-gnu, x86_64-unknown-linux-musl, aarch64-unknown-linux-musl, powerpc64le-unknown-linux-gnu, s390x-unknown-linux-gnu, powerpc64-unknown-linux-gnu, loongarch64-unknown-linux-gnu, arm-unknown-linux-gnueabihf, aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Cascade-Engine
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/extras
+          path: Libs
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/Mediaplumber
+          path: Mediaplumber
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cross compiler
+        run: cargo install cross --locked
+      - name: Build
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p out
+          version="${GITHUB_REF_NAME#v}"
+          export CROSS_CONTAINER_OPTS="$(for f in "$GITHUB_WORKSPACE"/*/Cargo.toml; do [ "$f" = "$GITHUB_WORKSPACE/${GITHUB_REPOSITORY#*/}/Cargo.toml" ] || printf -- ' -v %s:%s:ro' "${f%/Cargo.toml}" "${f%/Cargo.toml}"; done)"
+          rustup target add "$TARGET" || true
+          cross build --release --target "$TARGET" -p inference-cli --features inference-engine/gpu --bin inference
+          tar -czf "out/inference-$version-$TARGET.tar.gz" -C target/$TARGET/release inference -C "$PWD" LICENSE.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release--ports-${{ matrix.target }}
+          path: Cascade-Engine/out/*
+
+  bsd:
+    continue-on-error: ${{ matrix.system == 'netbsd' }}
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [freebsd, netbsd, openbsd]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Cascade-Engine
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/extras
+          path: Libs
+      - uses: actions/checkout@v4
+        with:
+          repository: washedbucket/Mediaplumber
+          path: Mediaplumber
+      - if: matrix.system == 'freebsd'
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          envs: GITHUB_REF_NAME
+          prepare: pkg install -y rust
+          run: |
+            cd Cascade-Engine
+            mkdir -p out
+            version="${GITHUB_REF_NAME#v}"
+            cargo build --release -p inference-cli --features inference-engine/gpu --bin inference
+            tar -czf "out/inference-$version-${{ matrix.system }}-x86_64.tar.gz" -C target/release inference -C "$PWD" LICENSE.md
+      - if: matrix.system == 'netbsd'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          usesh: true
+          envs: GITHUB_REF_NAME
+          prepare: /usr/sbin/pkg_add rust
+          run: |
+            export CARGO_PROFILE_RELEASE_LTO=off
+            cd Cascade-Engine
+            mkdir -p out
+            version="${GITHUB_REF_NAME#v}"
+            cargo build --release -p inference-cli --features inference-engine/gpu --bin inference
+            tar -czf "out/inference-$version-${{ matrix.system }}-x86_64.tar.gz" -C target/release inference -C "$PWD" LICENSE.md
+      - if: matrix.system == 'openbsd'
+        uses: vmactions/openbsd-vm@v1
+        with:
+          usesh: true
+          envs: GITHUB_REF_NAME
+          prepare: pkg_add rust
+          run: |
+            cd Cascade-Engine
+            mkdir -p out
+            version="${GITHUB_REF_NAME#v}"
+            cargo build --release -p inference-cli --features inference-engine/gpu --bin inference
+            tar -czf "out/inference-$version-${{ matrix.system }}-x86_64.tar.gz" -C target/release inference -C "$PWD" LICENSE.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release--bsd-${{ matrix.system }}
+          path: Cascade-Engine/out/*
+  release:
+    needs: [inference, ports, bsd]
+    if: ${{ (!github.event.repository.private || github.event_name == 'workflow_dispatch') && (!cancelled()) }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "release--*"
+          path: out
+          merge-multiple: true
+      - run: cd out && sha256sum * > SHA256SUMS.txt
+        working-directory: .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*

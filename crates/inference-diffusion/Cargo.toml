@@ -1,0 +1,23 @@
+[package]
+name = "inference-diffusion"
+description = "Picture and video diffusion models: UNet, MMDiT, Flux, Z-Image, Wan, LTX-2, ESRGAN and their VAEs"
+version = "1.7.0"
+edition = "2024"
+rust-version = "1.90"
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+cascade-reach = { workspace = true }
+regex = { package = "rexa", path = "../../../Libs/crates/rexa" }
+inference-ops = { path = "../inference-ops" }
+inference-audio = { path = "../inference-audio" }
+inference-engine = { workspace = true, features = ["native"] }
+anyhow.workspace = true
+serde_json = { workspace = true }
+rayon.workspace = true
+image = { package = "rasterkit", path = "../../../Libs/crates/rasterkit", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico"] }
+
+[features]
+cuda = ["inference-engine/cuda", "inference-ops/cuda", "inference-audio/cuda"]
+rocm = ["inference-engine/rocm", "inference-ops/rocm", "inference-audio/rocm"]

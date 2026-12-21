@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stand-in C compiler for type-checking the Rust code for iOS and Android without the Xcode SDK or the
+# NDK: C dependencies (ring) get empty object files. Only good for `cargo check`, never for a build.
+case "$1" in -E) exec clang "$@";; "-?"|--version) exit 1;; esac
+out=""; prev=""
+for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done
+[ -n "$out" ] && llvm-mc -triple=arm64-apple-ios -filetype=obj -o "$out" /dev/null
+exit 0

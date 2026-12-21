@@ -1,0 +1,16 @@
+[package]
+name = "inference-hardware"
+description = "The hardware part of inference-engine, split out so it builds on its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+libloading = { workspace = true, optional = true }
+serde.workspace = true
+sysinfo = { workspace = true, optional = true }
+
+[features]
+native = ["dep:libloading", "dep:sysinfo"]

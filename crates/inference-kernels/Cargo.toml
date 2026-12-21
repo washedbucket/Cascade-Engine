@@ -1,0 +1,16 @@
+[package]
+name = "inference-kernels"
+description = "The kernels part of inference-engine, split out so it builds on its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+
+[features]
+cuda = []
+rocm = []

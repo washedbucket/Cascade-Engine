@@ -1,0 +1,51 @@
+diff --git a/tests/test-llama-archs.cpp b/tests/test-llama-archs.cpp
+index 7a76efc..2683a73 100644
+--- a/tests/test-llama-archs.cpp
++++ b/tests/test-llama-archs.cpp
+@@ -65,6 +65,16 @@ static void set_tensor_data(struct ggml_tensor * tensor, void * userdata) {
+ 
+     // note: Mamba A must be negative (state decay)
+     const bool is_ssm_a = strstr(tensor->name, "ssm_a") != nullptr;
++    // FP8/NVFP4 tensor scales: graphs apply different subsets of them, so keep them neutral
++    const size_t name_len = strlen(tensor->name);
++    // random rotary frequency factors make angles so large that float rounding differs between implementations
++    const bool is_rope_factors = strncmp(tensor->name, "rope_freqs", 10) == 0 || strncmp(tensor->name, "rope_factors", 12) == 0;
++    const bool is_scale = (name_len > 6 && strcmp(tensor->name + name_len - 6, ".scale") == 0) || is_rope_factors;
++    if (is_scale && strstr(tensor->name, "input_scale") == nullptr && tensor->type == GGML_TYPE_F32) {
++        const std::vector<float> ones(ggml_nelements(tensor), 1.0f);
++        ggml_backend_tensor_set(tensor, ones.data(), 0, ggml_nbytes(tensor));
++        return;
++    }
+     const int64_t ne = ggml_nelements(tensor);
+     if (tensor->type == GGML_TYPE_F32) {
+         std::vector<float> tmp(ne);
+@@ -806,6 +816,29 @@ static int save_models(const std::string & arch_filter, const size_t seed, const
+             const std::string path = dir + "/" + llm_arch_name(arch) + (moe ? "-moe.gguf" : "-dense.gguf");
+             LOG_INF("%s: Saving %s model (%s) to %s...\n", __func__, llm_arch_name(arch), moe ? "MoE" : "dense", path.c_str());
+             llama_model_save_to_file(model_and_ctx.first.get(), path.c_str());
++            {
++                // reference logits for an external engine: 12 tokens decoded in one batch
++                const uint32_t n_vocab = llama_vocab_n_tokens(llama_model_get_vocab(model_and_ctx.first.get()));
++                const std::vector<llama_token> tokens = get_tokens(12, n_vocab, seed);
++                std::vector<float> logits;
++                try {
++                    logits = get_logits(model_and_ctx.first.get(), model_and_ctx.second.get(), tokens);
++                } catch (const std::exception & e) {
++                    LOG_ERR("%s: %s\n", llm_arch_name(arch), e.what());
++                    continue;
++                }
++                FILE * f = fopen((path + ".json").c_str(), "w");
++                fprintf(f, "{\"ids\": [");
++                for (size_t i = 0; i < tokens.size(); i++) fprintf(f, "%s%d", i ? "," : "", tokens[i]);
++                fprintf(f, "], \"logits\": [");
++                for (size_t i = 0; i < tokens.size(); i++) {
++                    fprintf(f, "%s[", i ? "," : "");
++                    for (uint32_t j = 0; j < n_vocab; j++) fprintf(f, "%s%.7g", j ? "," : "", logits[i*n_vocab + j]);
++                    fprintf(f, "]");
++                }
++                fprintf(f, "]}\n");
++                fclose(f);
++            }
+         }
+     }
+     llama_log_set(ud.log_old.callback, ud.log_old.user_data);

@@ -1,0 +1,40 @@
+[package]
+name = "inference-engine"
+description = "The Cascade inference engine: GGUF and Hugging Face models on CPUs, NVIDIA, AMD, Intel and Apple GPUs and phone accelerators"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "BSD-3-Clause"
+
+[dependencies]
+inference-hardware = { path = "../crates/inference-hardware" }
+inference-kernels = { path = "../crates/inference-kernels" }
+anyhow.workspace = true
+clap.workspace = true
+image = { workspace = true, optional = true }
+libloading = { workspace = true, optional = true }
+memmap2 = { workspace = true, optional = true }
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sysinfo = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+futures-util.workspace = true
+rust-media-framework = { workspace = true, optional = true }
+extras.workspace = true
+cascade-reach.workspace = true
+wgpu = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[features]
+default = ["native"]
+native = ["inference-hardware/native", "dep:image", "dep:libloading", "dep:memmap2", "dep:sysinfo", "dep:tokio", "dep:rust-media-framework"]
+cuda = ["inference-kernels/cuda"]
+rocm = ["inference-kernels/rocm"]
+gpu = ["dep:wgpu"]
